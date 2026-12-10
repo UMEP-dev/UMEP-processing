@@ -1,0 +1,479 @@
+name: UMEP for Processing QGIS Security Validation
+on:
+  push:
+    branches:
+      - '**'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  security:
+    name: UMEP for Processing Security Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+
+      # --------------------------------------------------
+      # 1. Checkout repository
+      # --------------------------------------------------
+      - name: Checkout UMEP for Processing
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # --------------------------------------------------
+      # 2. Install security scanners
+      # --------------------------------------------------
+      - name: Install security scanners
+        run: |
+          python -m pip install \
+            bandit \
+            detect-secrets \
+            flake8
+
+          bandit --version
+          detect-secrets --version
+          flake8 --version
+
+      # --------------------------------------------------
+      # 3. Prepare UMEP for Processing plugin package
+      # --------------------------------------------------
+      - name: Prepare UMEP for Processing package
+        run: |
+          python - <<'PY'
+          import configparser
+          import os
+          import shutil
+          import hashlib
+          from pathlib import Path
+
+          config = configparser.ConfigParser()
+          config.read("pb_tool.cfg")
+
+          temp = Path(os.environ["RUNNER_TEMP"])
+          package = temp / "package" / "processing_umep"
+          package.mkdir(parents=True, exist_ok=True)
+
+          files = config["files"]
+
+          for key in [
+              "python_files",
+              "main_dialog",
+              "compiled_ui_files",
+              "extras",
+              "resource_files",
+          ]:
+              for filename in files.get(key, "").split():
+                  source = Path(filename)
+
+                  if not source.is_file():
+                      raise FileNotFoundError(filename)
+
+                  shutil.copy2(source, package / source.name)
+
+          for dirname in files.get("extra_dirs", "").split():
+              source = Path(dirname)
+
+              if not source.is_dir():
+                  raise FileNotFoundError(dirname)
+
+              shutil.copytree(
+                  source,
+                  package / dirname,
+                  ignore=shutil.ignore_patterns(
+                      "__pycache__", "*.pyc", ".git"
+                  ),
+              )
+
+          for filename in [
+              "resources.py",
+              ".bandit",
+              ".secrets.baseline",
+              ".flake8",
+          ]:
+              if Path(filename).is_file():
+                  shutil.copy2(filename, package / filename)
+
+          if not (package / "metadata.txt").exists():
+              raise FileNotFoundError("metadata.txt")
+
+          if not (package / "__init__.py").exists():
+              raise FileNotFoundError("__init__.py")
+
+          archive = shutil.make_archive(
+              str(temp / "processing_umep"),
+              "zip",
+              root_dir=package.parent,
+              base_dir="processing_umep",
+          )
+
+          reports = temp / "reports"
+          reports.mkdir(exist_ok=True)
+
+          python_files = sorted(package.rglob("*.py"))
+
+          all_files = sorted(
+              p for p in package.rglob("*")
+              if p.is_file()
+          )
+
+          checksum = hashlib.sha256(
+              Path(archive).read_bytes()
+          ).hexdigest()
+
+          print("UMEP for Processing package created successfully.")
+          print(f"Python files: {len(python_files)}")
+          print(f"Total files: {len(all_files)}")
+          print(f"ZIP SHA256: {checksum}")
+
+          with open(reports / "package_contents.txt", "w") as f:
+              for path in all_files:
+                  f.write(
+                      str(path.relative_to(package)) + "\n"
+                  )
+
+          (reports / "checksum.txt").write_text(
+              checksum + "\n"
+          )
+
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write("## UMEP for Processing package information\n")
+              f.write(f"- Python files: {len(python_files)}\n")
+              f.write(f"- Total files: {len(all_files)}\n")
+              f.write(f"- ZIP SHA256: `{checksum}`\n")
+          PY
+
+      # --------------------------------------------------
+      # 4. Bandit security analysis
+      # --------------------------------------------------
+      - name: Bandit security analysis
+        run: |
+          bandit \
+            -r "$RUNNER_TEMP/package/processing_umep" \
+            -f json \
+            -o "$RUNNER_TEMP/reports/bandit.json" \
+            --exit-zero
+
+      # --------------------------------------------------
+      # 5. Detect hardcoded secrets
+      # --------------------------------------------------
+      - name: Detect hardcoded secrets
+        run: |
+          cd "$RUNNER_TEMP/package/processing_umep"
+
+          detect-secrets scan \
+            --all-files \
+            --exclude-files 'metadata\.txt' \
+            --exclude-files '\.secrets\.baseline' \
+            . > "$RUNNER_TEMP/reports/secrets.json"
+
+      # --------------------------------------------------
+      # 6. Flake8 code quality (non-blocking)
+      # --------------------------------------------------
+      - name: Flake8 code quality
+        run: |
+          flake8 "$RUNNER_TEMP/package/processing_umep" \
+            --max-line-length=120 \
+            --exit-zero \
+            > "$RUNNER_TEMP/reports/flake8.txt"
+
+      # --------------------------------------------------
+      # 7. Suspicious files and permissions
+      # --------------------------------------------------
+      - name: File analysis
+        run: |
+          python - <<'PY' > "$RUNNER_TEMP/reports/files.txt"
+          import os
+          import zipfile
+          from pathlib import Path
+
+          archive = Path(os.environ["RUNNER_TEMP"]) / "processing_umep.zip"
+
+          with zipfile.ZipFile(archive) as z:
+              for item in z.infolist():
+
+                  if item.is_dir():
+                      continue
+
+                  path = Path(item.filename)
+                  mode = item.external_attr >> 16
+
+                  if mode & 0o111:
+                      print(f"Executable: {path}")
+
+                  if path.suffix.lower() in {
+                      ".exe", ".dll", ".so",
+                      ".dylib", ".bat", ".sh",
+                      ".ps1", ".cmd", ".pyc", ".bin"
+                  }:
+                      print(f"Suspicious extension: {path}")
+
+                  if any(p.startswith(".") for p in path.parts):
+                      print(f"Hidden file: {path}")
+          PY
+
+      # --------------------------------------------------
+      # 8. Evaluate QGIS security findings
+      # --------------------------------------------------
+      - name: Evaluate security findings
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from collections import Counter
+
+          reports = Path(os.environ["RUNNER_TEMP"]) / "reports"
+
+          bandit = json.loads(
+              (reports / "bandit.json").read_text()
+          )
+
+          secrets = json.loads(
+              (reports / "secrets.json").read_text()
+          )
+
+          # Fail if the scanner could not analyse files
+          if bandit.get("errors"):
+              for error in bandit["errors"]:
+                  print(f"::error::{error}")
+
+              raise RuntimeError("Bandit reported scan errors")
+
+          findings = bandit["results"]
+
+          # Rules confirmed as blocking by the official
+          # QGIS validation of UMEP 4.6.2.
+          qgis_confirmed_blocking = {
+              "B101",  # Use of assert
+              "B105",  # Hardcoded password
+              "B110",  # Try/except/pass
+              "B112",  # Try/except/continue
+              "B403",  # Pickle import
+              "B405",  # XML ElementTree import
+              "B406",  # XML cElementTree import
+              "B603",  # Subprocess calls
+          }
+
+          # B404 was not present in the official UMEP
+          # 4.6.2 critical findings report.
+          #
+          # Retain it in the reports for manual review.
+          nonblocking_rules = {
+              "B404",
+          }
+
+          # All other rules are treated conservatively
+          # as blocking or requiring review.
+          blocking_findings = [
+              issue for issue in findings
+              if issue["test_id"] not in nonblocking_rules
+          ]
+
+          nonblocking_findings = [
+              issue for issue in findings
+              if issue["test_id"] in nonblocking_rules
+          ]
+
+          # Count potential secrets
+          secret_count = sum(
+              len(items)
+              for filename, items in secrets["results"].items()
+              if not filename.endswith(
+                  (".pyc", ".pyo", ".so", ".dll", ".exe")
+              )
+          )
+
+          # Count findings by security rule
+          rules = Counter(
+              issue["test_id"] for issue in findings
+          )
+
+          # Count blocking findings by module
+          modules = Counter()
+
+          for issue in blocking_findings:
+              filename = issue["filename"].split("/processing_umep/")[-1]
+              module = filename.split("/")[0]
+              modules[module] += 1
+
+          # Determine predicted validation status
+          passed = not blocking_findings and secret_count == 0
+
+          status = "PASSED" if passed else "FAILED"
+
+          summary = [
+              "",
+              "# UMEP for Processing QGIS Security Validation",
+              "",
+              f"## Predicted validation: {status}",
+              "",
+              "| Check | Result |",
+              "|---|---:|",
+              f"| Total Bandit findings | {len(findings)} |",
+              f"| Blocking or unclassified findings | {len(blocking_findings)} |",
+              f"| Non-blocking findings | {len(nonblocking_findings)} |",
+              f"| Potential secrets | {secret_count} |",
+              f"| Bandit scan errors | {len(bandit.get('errors', []))} |",
+              "",
+              "## Bandit findings by rule",
+              "",
+              "| Rule | Findings | Classification |",
+              "|---|---:|---|",
+          ]
+
+          for rule, count in rules.most_common():
+
+              if rule in qgis_confirmed_blocking:
+                  classification = "QGIS blocking"
+              elif rule in nonblocking_rules:
+                  classification = "Informational / review"
+              else:
+                  classification = "Unclassified / blocking"
+
+              summary.append(
+                  f"| {rule} | {count} | {classification} |"
+              )
+
+          # Summarise blocking findings by module
+          if modules:
+              summary.extend([
+                  "",
+                  "## Blocking findings by UMEP for Processing module",
+                  "",
+                  "| Module | Findings |",
+                  "|---|---:|",
+              ])
+
+              for module, count in modules.most_common():
+                  summary.append(
+                      f"| {module} | {count} |"
+                  )
+
+          # List individual blocking findings
+          if blocking_findings:
+
+              summary.extend([
+                  "",
+                  "## Blocking or unclassified findings",
+                  "",
+                  "| File | Line | Rule |",
+                  "|---|---:|---|",
+              ])
+
+              for issue in blocking_findings:
+
+                  filename = issue["filename"].split("/processing_umep/")[-1]
+                  line = issue["line_number"]
+                  rule = issue["test_id"]
+
+                  summary.append(
+                      f"| {filename} | {line} | {rule} |"
+                  )
+
+                  print(
+                      f"::error file={filename},line={line}::"
+                      f"{rule}: Security finding requires review"
+                  )
+
+          # Display potential secret locations
+          # without printing secret values.
+          if secret_count:
+
+              summary.extend([
+                  "",
+                  "## Potential secrets",
+                  "",
+                  "| File | Line | Type |",
+                  "|---|---:|---|",
+              ])
+
+              for filename, items in secrets["results"].items():
+
+                  if filename.endswith(
+                      (".pyc", ".pyo", ".so", ".dll", ".exe")
+                  ):
+                      continue
+
+                  for item in items:
+
+                      line = item["line_number"]
+                      secret_type = item["type"]
+
+                      summary.append(
+                          f"| {filename} | {line} | {secret_type} |"
+                      )
+
+                      print(
+                          f"::error file={filename},line={line}::"
+                          f"Potential secret: {secret_type}"
+                      )
+
+          summary.extend([
+              "",
+              "## Reference",
+              "",
+              "[Official QGIS Security Rules]"
+              "(https://plugins.qgis.org/docs/security-scanning/rules)",
+              "",
+              "Blocking rules carried over from the official",
+              "UMEP 4.6.2 security validation report.",
+              "",
+              "This workflow predicts QGIS validation",
+              "but does not guarantee official approval.",
+          ])
+
+          # Write GitHub Actions summary
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write("\n".join(summary) + "\n")
+
+          # Save summary as a downloadable report
+          (reports / "summary.md").write_text(
+              "\n".join(summary) + "\n"
+          )
+
+          # Save blocking findings separately
+          (reports / "blocking_findings.json").write_text(
+              json.dumps(blocking_findings, indent=2)
+          )
+
+          # Print results
+          print("\n".join(summary))
+
+          if not passed:
+              print("::error::Predicted QGIS security validation failed")
+              raise SystemExit(1)
+
+          print("Predicted QGIS security validation PASSED")
+          PY
+
+      # --------------------------------------------------
+      # 9. Upload security reports
+      # --------------------------------------------------
+      - name: Upload security reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: processing_umep-security-reports
+          path: ${{ runner.temp }}/reports/
+          retention-days: 7
+
+      # --------------------------------------------------
+      # 10. Upload scanned UMEP for Processing plugin ZIP
+      # --------------------------------------------------
+      - name: Upload scanned plugin ZIP
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: processing_umep-plugin
+          path: ${{ runner.temp }}/processing_umep.zip
+          retention-days: 7
