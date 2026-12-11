@@ -105,8 +105,9 @@ def xy2latlon(crsWtkIn, x, y):
 
 
 def createTSlist():
+    import logging
     from datetime import datetime, timezone
-    from zoneinfo import available_timezones, ZoneInfo
+    from zoneinfo import available_timezones, ZoneInfo, ZoneInfoNotFoundError
 
     # Current aware UTC datetime
     now_utc = datetime.now(timezone.utc)
@@ -116,34 +117,35 @@ def createTSlist():
     for tz_name in sorted(available_timezones()):
         try:
             tz = ZoneInfo(tz_name)
-
-            # Convert UTC to local timezone
-            local_time = now_utc.astimezone(tz)
-            offset = local_time.utcoffset()
-
-            if offset is None:
-                continue
-
-            total_minutes = int(offset.total_seconds() // 60)
-            hours, minutes = divmod(abs(total_minutes), 60)
-            sign = "+" if total_minutes >= 0 else "-"
-
-            offset_str = f"UTC{sign}{hours:02d}:{minutes:02d}"
-            offset_hours = total_minutes / 60
-
-            if offset_str not in timezones_by_offset:
-                timezones_by_offset[offset_str] = {
-                    "utc_offset": offset_hours,
-                    "timezones": [],
-                }
-
-            # Add up to 3 example zones per offset
-            if len(timezones_by_offset[offset_str]["timezones"]) < 3:
-                timezones_by_offset[offset_str]["timezones"].append(tz_name)
-
-        except Exception:
-            # Some special zones may fail; ignore safely
+        except (ZoneInfoNotFoundError, ValueError) as e:
+            logging.getLogger(__name__).debug(
+                "Could not load timezone '%s': %s", tz_name, e
+            )
             continue
+
+        # Convert UTC to local timezone
+        local_time = now_utc.astimezone(tz)
+        offset = local_time.utcoffset()
+
+        if offset is None:
+            continue
+
+        total_minutes = int(offset.total_seconds() // 60)
+        hours, minutes = divmod(abs(total_minutes), 60)
+        sign = "+" if total_minutes >= 0 else "-"
+
+        offset_str = f"UTC{sign}{hours:02d}:{minutes:02d}"
+        offset_hours = total_minutes / 60
+
+        if offset_str not in timezones_by_offset:
+            timezones_by_offset[offset_str] = {
+                "utc_offset": offset_hours,
+                "timezones": [],
+            }
+
+        # Add up to 3 example zones per offset
+        if len(timezones_by_offset[offset_str]["timezones"]) < 3:
+            timezones_by_offset[offset_str]["timezones"].append(tz_name)
 
     timezones_list = [
         {
@@ -157,6 +159,60 @@ def createTSlist():
     sorted_timezones = sorted(timezones_list, key=lambda x: x["utc_offset"])
 
     return sorted_timezones, timezones_by_offset
+
+# def createTSlist():
+#     from datetime import datetime, timezone
+#     from zoneinfo import available_timezones, ZoneInfo
+
+#     # Current aware UTC datetime
+#     now_utc = datetime.now(timezone.utc)
+
+#     timezones_by_offset = {}
+
+#     for tz_name in sorted(available_timezones()):
+#         try:
+#             tz = ZoneInfo(tz_name)
+
+#             # Convert UTC to local timezone
+#             local_time = now_utc.astimezone(tz)
+#             offset = local_time.utcoffset()
+
+#             if offset is None:
+#                 continue
+
+#             total_minutes = int(offset.total_seconds() // 60)
+#             hours, minutes = divmod(abs(total_minutes), 60)
+#             sign = "+" if total_minutes >= 0 else "-"
+
+#             offset_str = f"UTC{sign}{hours:02d}:{minutes:02d}"
+#             offset_hours = total_minutes / 60
+
+#             if offset_str not in timezones_by_offset:
+#                 timezones_by_offset[offset_str] = {
+#                     "utc_offset": offset_hours,
+#                     "timezones": [],
+#                 }
+
+#             # Add up to 3 example zones per offset
+#             if len(timezones_by_offset[offset_str]["timezones"]) < 3:
+#                 timezones_by_offset[offset_str]["timezones"].append(tz_name)
+
+#         except Exception:
+#             # Some special zones may fail; ignore safely
+#             continue
+
+#     timezones_list = [
+#         {
+#             "utc_offset_str": offset,
+#             "utc_offset": data["utc_offset"],
+#             "timezones": data["timezones"],
+#         }
+#         for offset, data in timezones_by_offset.items()
+#     ]
+
+#     sorted_timezones = sorted(timezones_list, key=lambda x: x["utc_offset"])
+
+#     return sorted_timezones, timezones_by_offset
 
 
 # def createTSlistOLD():

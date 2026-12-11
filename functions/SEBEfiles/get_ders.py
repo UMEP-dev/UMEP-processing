@@ -9,11 +9,12 @@ else:
     use_gdal = True
 
 import numpy
-import subprocess
+# import subprocess
 import os
 import tempfile
 from math import pi
 from ..data_io.data_io import read_dem_grid
+from osgeo import gdal
 
 GDALDEM = r"gdaldem"
 
@@ -36,38 +37,82 @@ def get_temp_file(suffix=""):
 def get_slope_aspect_gdal(dem_file):
     temp_slope = get_temp_file(".tif")
     temp_aspect = get_temp_file(".tif")
-    slope_proc = subprocess.Popen(
-        [
-            GDALDEM,
-            "slope",
-            dem_file,
-            temp_slope,
-            "-compute_edges",
-            "-alg",
-            "ZevenbergenThorne",
-        ]
+
+    slope_ds = gdal.DEMProcessing(
+        temp_slope,
+        dem_file,
+        "slope",
+        format="GTiff",
+        computeEdges=True,
+        alg="ZevenbergenThorne",
     )
-    aspect_proc = subprocess.Popen(
-        [
-            GDALDEM,
-            "aspect",
-            dem_file,
-            temp_aspect,
-            "-zero_for_flat",
-            "-compute_edges",
-            "-alg",
-            "ZevenbergenThorne",
-        ]
+
+    if slope_ds is None:
+        raise RuntimeError("GDAL slope calculation failed.")
+
+    slope_ds = None
+
+    aspect_ds = gdal.DEMProcessing(
+        temp_aspect,
+        dem_file,
+        "aspect",
+        format="GTiff",
+        zeroForFlat=True,
+        computeEdges=True,
+        alg="ZevenbergenThorne",
     )
-    slope_proc.wait()
-    aspect_proc.wait()
+
+    if aspect_ds is None:
+        raise RuntimeError("GDAL aspect calculation failed.")
+
+    aspect_ds = None
+
     slope_array, _, _ = read_dem_grid(temp_slope)
     slope_array = numpy.deg2rad(slope_array)
+
     aspect_array, _, _ = read_dem_grid(temp_aspect)
     aspect_array = numpy.deg2rad(aspect_array)
+
     os.unlink(temp_slope)
     os.unlink(temp_aspect)
+
     return slope_array, aspect_array
+
+# def get_slope_aspect_gdal(dem_file):
+#     temp_slope = get_temp_file(".tif")
+#     temp_aspect = get_temp_file(".tif")
+#     slope_proc = subprocess.Popen(
+#         [
+#             GDALDEM,
+#             "slope",
+#             dem_file,
+#             temp_slope,
+#             "-compute_edges",
+#             "-alg",
+#             "ZevenbergenThorne",
+#         ]
+#     )
+#     aspect_proc = subprocess.Popen(
+#         [
+#             GDALDEM,
+#             "aspect",
+#             dem_file,
+#             temp_aspect,
+#             "-zero_for_flat",
+#             "-compute_edges",
+#             "-alg",
+#             "ZevenbergenThorne",
+#         ]
+#     )
+#     slope_proc.wait()
+#     aspect_proc.wait()
+#     slope_array, _, _ = read_dem_grid(temp_slope)
+#     slope_array = numpy.deg2rad(slope_array)
+#     aspect_array, _, _ = read_dem_grid(temp_aspect)
+#     aspect_array = numpy.deg2rad(aspect_array)
+#     os.unlink(temp_slope)
+#     os.unlink(temp_aspect)
+#     return slope_array, aspect_array
 
 
 def cart2pol(x, y, units="deg"):
