@@ -58,17 +58,17 @@ import struct
 
 from . import DataUtil
 
-try:
-    path_pybin = DataUtil.locate_py()
-    subprocess.check_call(
-        [str(path_pybin), "-m", "pip", "install", "jaydebeapi"]
-    )
-except Exception:
-    QMessageBox.critical(
-        None,
-        "Error",
-        "'jaydebeapi' Python package is missing, cannot connect to H2 Driver",
-    )
+# try:
+#     path_pybin = DataUtil.locate_py()
+#     subprocess.check_call(
+#         [str(path_pybin), "-m", "pip", "install", "jaydebeapi"]
+#     )
+# except Exception:
+#     QMessageBox.critical(
+#         None,
+#         "Error",
+#         "'jaydebeapi' Python package is missing, cannot connect to H2 Driver",
+#     )
 
 from . import MainCalculation
 from .GlobalVariables import *
