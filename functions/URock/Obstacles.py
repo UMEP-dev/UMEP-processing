@@ -214,7 +214,7 @@ def createsBlocks(
 
         # Create stacked blocks according to building blocks and height
         listOfSqlQueries = [  # nosec B608
-            f""" SELECT {ID_FIELD_BLOCK}, ST_MAKEVALID(ST_NORMALIZE({GEOM_FIELD})) AS {GEOM_FIELD} , {height_i} AS {HEIGHT_FIELD}
+            safe(f""" SELECT {ID_FIELD_BLOCK}, ST_MAKEVALID(ST_NORMALIZE({GEOM_FIELD})) AS {GEOM_FIELD} , {height_i} AS {HEIGHT_FIELD}
                 FROM ST_EXPLODE('(SELECT ST_MAKEVALID(ST_SNAP(ST_SIMPLIFY(ST_UNION(ST_ACCUM(ST_BUFFER(a.{GEOM_FIELD},
                                                                                         {snappingTolerance},
                                                                                         ''join=mitre''))),
@@ -229,7 +229,7 @@ def createsBlocks(
                                 ON a.{ID_FIELD_BLOCK}=b.{ID_FIELD_BLOCK} WHERE a.{HEIGHT_FIELD}>={height_i}
                                 GROUP BY a.{ID_FIELD_BLOCK})')
                  WHERE ST_ISEMPTY({GEOM_FIELD}) IS FALSE
-                                """
+                                """)
             for height_i in df_listOfHeight
         ]  # nosec B608
         cursor.execute(f"""
