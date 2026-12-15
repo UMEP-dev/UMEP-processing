@@ -6,7 +6,6 @@ Created on Thu Jan 21 11:49:12 2021
 @author: Jérémy Bernard, University of Gothenburg
 """
 
-#!/usr/bin/python
 from __future__ import print_function
 import os
 import urllib3
