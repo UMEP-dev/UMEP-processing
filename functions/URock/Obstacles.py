@@ -213,24 +213,8 @@ def createsBlocks(
         )
 
         # Create stacked blocks according to building blocks and height
-        listOfSqlQueries = [  # nosec B608
-            # safe(f""" SELECT {ID_FIELD_BLOCK}, ST_MAKEVALID(ST_NORMALIZE({GEOM_FIELD})) AS {GEOM_FIELD} , {height_i} AS {HEIGHT_FIELD}
-            #     FROM ST_EXPLODE('(SELECT ST_MAKEVALID(ST_SNAP(ST_SIMPLIFY(ST_UNION(ST_ACCUM(ST_BUFFER(a.{GEOM_FIELD},
-            #                                                                             {snappingTolerance},
-            #                                                                             ''join=mitre''))),
-            #                                                             {GEOMETRY_SIMPLIFICATION_DISTANCE}),
-            #                                                  a.GEOM_BLOCK,
-            #                                                  {snappingTolerance})
-            #                                             ) AS {GEOM_FIELD},
-            #                             a.{ID_FIELD_BLOCK} AS {ID_FIELD_BLOCK}
-            #                     FROM {correlTable} AS a RIGHT JOIN (SELECT {ID_FIELD_BLOCK}
-            #                                              FROM {correlTable}
-            #                                              WHERE {HEIGHT_FIELD}={height_i}) AS b
-            #                     ON a.{ID_FIELD_BLOCK}=b.{ID_FIELD_BLOCK} WHERE a.{HEIGHT_FIELD}>={height_i}
-            #                     GROUP BY a.{ID_FIELD_BLOCK})')
-            #      WHERE ST_ISEMPTY({GEOM_FIELD}) IS FALSE
-            #                     """)
-            safe(  # nosec B608 - SQL identifiers and values reviewed and validated
+        listOfSqlQueries = [  # nosec B608 - SQL identifiers and values reviewed and validated
+            safe(
                 """
                     SELECT {0},
                         ST_MAKEVALID(ST_NORMALIZE({1})) AS {1},
@@ -260,22 +244,26 @@ def createsBlocks(
                     snappingTolerance,
                     GEOMETRY_SIMPLIFICATION_DISTANCE,
                     correlTable,))
+            # safe(f""" SELECT {ID_FIELD_BLOCK}, ST_MAKEVALID(ST_NORMALIZE({GEOM_FIELD})) AS {GEOM_FIELD} , {height_i} AS {HEIGHT_FIELD}
+            #     FROM ST_EXPLODE('(SELECT ST_MAKEVALID(ST_SNAP(ST_SIMPLIFY(ST_UNION(ST_ACCUM(ST_BUFFER(a.{GEOM_FIELD},
+            #                                                                             {snappingTolerance},
+            #                                                                             ''join=mitre''))),
+            #                                                             {GEOMETRY_SIMPLIFICATION_DISTANCE}),
+            #                                                  a.GEOM_BLOCK,
+            #                                                  {snappingTolerance})
+            #                                             ) AS {GEOM_FIELD},
+            #                             a.{ID_FIELD_BLOCK} AS {ID_FIELD_BLOCK}
+            #                     FROM {correlTable} AS a RIGHT JOIN (SELECT {ID_FIELD_BLOCK}
+            #                                              FROM {correlTable}
+            #                                              WHERE {HEIGHT_FIELD}={height_i}) AS b
+            #                     ON a.{ID_FIELD_BLOCK}=b.{ID_FIELD_BLOCK} WHERE a.{HEIGHT_FIELD}>={height_i}
+            #                     GROUP BY a.{ID_FIELD_BLOCK})')
+            #      WHERE ST_ISEMPTY({GEOM_FIELD}) IS FALSE
+            #                     """)
             for height_i in df_listOfHeight
-        ]  # nosec B608
-        cursor.execute(
-            # safe(f"""
-            # DROP TABLE IF EXISTS {stackedBlockTable};
-            # CREATE TABLE {stackedBlockTable}({ID_FIELD_STACKED_BLOCK} BIGINT AUTO_INCREMENT,
-            #                                  {ID_FIELD_BLOCK} INT,
-            #                                  {GEOM_FIELD} GEOMETRY,
-            #                                  {HEIGHT_FIELD} INT)
-            #     AS SELECT   CAST((row_number() over()) as Integer) AS {ID_FIELD_STACKED_BLOCK},
-            #                 {ID_FIELD_BLOCK},
-            #                 {GEOM_FIELD},
-            #                 {HEIGHT_FIELD}
-            #     FROM ({" UNION ALL ".join(listOfSqlQueries)})
-            #     """))  # nosec B608
-            safe(  # nosec B608 - SQL identifiers and component queries reviewed
+        ]
+        cursor.execute(  # nosec B608 - SQL identifiers and component queries reviewed
+            safe(
                 """
                 DROP TABLE IF EXISTS {0};
 
@@ -291,14 +279,26 @@ def createsBlocks(
                     {3},
                     {4}
                 FROM ({5})
-            """.format(
-                stackedBlockTable,
-                ID_FIELD_STACKED_BLOCK,
-                ID_FIELD_BLOCK,
-                GEOM_FIELD,
-                HEIGHT_FIELD,
-                " UNION ALL ".join(listOfSqlQueries),
-            )))  # nosec B608
+                """.format(
+                    stackedBlockTable,
+                    ID_FIELD_STACKED_BLOCK,
+                    ID_FIELD_BLOCK,
+                    GEOM_FIELD,
+                    HEIGHT_FIELD,
+                    " UNION ALL ".join(listOfSqlQueries),
+                )))
+        # safe(f"""
+                    # DROP TABLE IF EXISTS {stackedBlockTable};
+                    # CREATE TABLE {stackedBlockTable}({ID_FIELD_STACKED_BLOCK} BIGINT AUTO_INCREMENT,
+                    #                                  {ID_FIELD_BLOCK} INT,
+                    #                                  {GEOM_FIELD} GEOMETRY,
+                    #                                  {HEIGHT_FIELD} INT)
+                    #     AS SELECT   CAST((row_number() over()) as Integer) AS {ID_FIELD_STACKED_BLOCK},
+                    #                 {ID_FIELD_BLOCK},
+                    #                 {GEOM_FIELD},
+                    #                 {HEIGHT_FIELD}
+                    #     FROM ({" UNION ALL ".join(listOfSqlQueries)})
+                    #     """))  # nosec B608
     else:
         # Create an empty block table
         cursor.execute(
