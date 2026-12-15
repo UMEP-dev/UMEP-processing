@@ -51,7 +51,7 @@ import processing
 from qgis.PyQt.QtGui import QIcon
 import inspect
 from pathlib import Path
-from ..functions.URock.GlobalVariables import *
+from ..functions.URock.GlobalVariables import TEMPO_DIRECTORY, OUTPUT_VECTOR_EXTENSION
 
 
 class URockPrepareAlgorithm(QgsProcessingAlgorithm):

@@ -8,7 +8,7 @@ qgisMinimumVersion=3.0
 qgisMaximumVersion=4.99
 description=Urban Multi-scale Environmental Predictor (UMEP) for the QGIS processing framework
 version=3.0.3
-author=Fredrik Lindberg, Nils Wallenberg, Jeremy Bernard
+author=UMEP-dev Team
 email=fredrikl@gvc.gu.se
 
 about=
