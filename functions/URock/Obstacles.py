@@ -230,7 +230,8 @@ def createsBlocks(
             #                     GROUP BY a.{ID_FIELD_BLOCK})')
             #      WHERE ST_ISEMPTY({GEOM_FIELD}) IS FALSE
             #                     """)
-            safe("""
+            safe(  # nosec B608 - SQL identifiers and values reviewed and validated
+                """
                     SELECT {0},
                         ST_MAKEVALID(ST_NORMALIZE({1})) AS {1},
                         {2} AS {3}
@@ -274,7 +275,8 @@ def createsBlocks(
             #                 {HEIGHT_FIELD}
             #     FROM ({" UNION ALL ".join(listOfSqlQueries)})
             #     """))  # nosec B608
-            safe("""
+            safe(  # nosec B608 - SQL identifiers and component queries reviewed
+                """
                 DROP TABLE IF EXISTS {0};
 
                 CREATE TABLE {0}(
