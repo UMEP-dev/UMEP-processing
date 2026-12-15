@@ -232,7 +232,8 @@ def createsBlocks(
                                 """)
             for height_i in df_listOfHeight
         ]  # nosec B608
-        cursor.execute(f"""
+        cursor.execute(
+            safe(f"""
             DROP TABLE IF EXISTS {stackedBlockTable};
             CREATE TABLE {stackedBlockTable}({ID_FIELD_STACKED_BLOCK} BIGINT AUTO_INCREMENT,
                                              {ID_FIELD_BLOCK} INT,
@@ -243,7 +244,7 @@ def createsBlocks(
                             {GEOM_FIELD},
                             {HEIGHT_FIELD}
                 FROM ({" UNION ALL ".join(listOfSqlQueries)})
-                """)  # nosec B608
+                """))  # nosec B608
 
     else:
         # Create an empty block table
