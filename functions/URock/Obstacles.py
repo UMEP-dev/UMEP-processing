@@ -235,14 +235,14 @@ def createsBlocks(
                                 WHERE a.{3}>={2}
                                 GROUP BY a.{0})')
                     WHERE ST_ISEMPTY({1}) IS FALSE
-                """.format(
+                """).format(
                     ID_FIELD_BLOCK,
                     GEOM_FIELD,
                     height_i,
                     HEIGHT_FIELD,
                     snappingTolerance,
                     GEOMETRY_SIMPLIFICATION_DISTANCE,
-                    correlTable,))
+                    correlTable,)
             for height_i in df_listOfHeight
         ]
         cursor.execute(
@@ -261,13 +261,13 @@ def createsBlocks(
                     {3},
                     {4}
                 FROM ({5})
-                """.format(
+                """).format(
                     stackedBlockTable,
                     ID_FIELD_STACKED_BLOCK,
                     ID_FIELD_BLOCK,
                     GEOM_FIELD,
                     HEIGHT_FIELD,
-                    " UNION ALL ".join(listOfSqlQueries),))
+                    " UNION ALL ".join(listOfSqlQueries),)
         )
     else:
         # Create an empty block table
