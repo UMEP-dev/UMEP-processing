@@ -236,7 +236,10 @@ class ProcessingImageMorphParmsAlgorithm(QgsProcessingAlgorithm):
         inputPolygonlayer = self.parameterAsVectorLayer(
             parameters, self.INPUT_POLYGONLAYER, context
         )
-        idField = self.parameterAsFields(parameters, self.ID_FIELD, context)
+        # idField = self.parameterAsFields(parameters, self.ID_FIELD, context) #  deprecated
+        idField = self.parameterAsString(parameters, self.ID_FIELD, context)
+        print(idField)
+
         searchMethod = self.parameterAsString(
             parameters, self.SERACH_METHOD, context
         )
@@ -296,7 +299,7 @@ class ProcessingImageMorphParmsAlgorithm(QgsProcessingAlgorithm):
         vlayer = inputPolygonlayer
         prov = vlayer.dataProvider()
         fields = prov.fields()
-        idx = vlayer.fields().indexFromName(poly_field[0])
+        idx = vlayer.fields().indexFromName(poly_field)  # [0])
         # dir_poly = self.plugin_dir + '/data/poly_temp.shp'
         nGrids = vlayer.featureCount()
         index = 1

@@ -155,7 +155,7 @@ class ProcessingUWGProcessorAlgorithm(QgsProcessingAlgorithm):
         inputPolygonlayer = self.parameterAsVectorLayer(
             parameters, self.INPUT_POLYGONLAYER, context
         )
-        idField = self.parameterAsFields(parameters, self.ID_FIELD, context)
+        idField = self.parameterAsString(parameters, self.ID_FIELD, context)
         startDate = self.parameterAsString(
             parameters, self.START_DATE, context
         )
@@ -185,7 +185,7 @@ class ProcessingUWGProcessorAlgorithm(QgsProcessingAlgorithm):
         vlayer = inputPolygonlayer
         # prov = vlayer.dataProvider()
         # fields = prov.fields()
-        idx = vlayer.fields().indexFromName(poly_field[0])
+        idx = vlayer.fields().indexFromName(poly_field)  # [0])
         nGrids = vlayer.featureCount()
 
         feedback.setProgressText(

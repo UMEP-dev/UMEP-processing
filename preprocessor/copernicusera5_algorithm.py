@@ -34,39 +34,27 @@ from qgis.PyQt.QtCore import QCoreApplication, QDate, Qt, QVariant
 from qgis.core import (
     QgsProcessingAlgorithm,
     QgsProcessingParameterPoint,
-    QgsProcessingParameterString,
+    # QgsProcessingParameterString,
     QgsProcessingParameterNumber,
     QgsProcessingParameterFolderDestination,
-    QgsProcessingParameterCrs,
+    # QgsProcessingParameterCrs,
     QgsProcessingException,
+    QgsProcessingParameterDateTime,
+    QgsCoordinateReferenceSystem,
+    QgsCoordinateTransform,
+    Qgis,
 )
 
-from processing.gui.wrappers import WidgetWrapper
-
+# from processing.gui.wrappers import WidgetWrapper
 # from qgis.PyQt.QtWidgets import QDateEdit
 
 # from processing.gui.wrappers import WidgetWrapper
 from qgis.PyQt.QtGui import QIcon
-from osgeo import gdal, osr, ogr
-from qgis.PyQt.QtWidgets import QDateEdit
+# from osgeo import gdal, osr, ogr
+# from qgis.PyQt.QtWidgets import QDateEdit
 import os
 import inspect
 from pathlib import Path
-
-# from ..util import misc
-# # from ..functions import svf_functions as svf
-# from osgeo import gdal
-# import subprocess
-# import webbrowser
-# try:
-#     import supy as sp
-#     from supy import __version__ as ver_supy
-# except:
-#     QMessageBox.critical(None, 'Error', 'This plugin requires the supy package '
-#                         'to be installed OR upgraded. Please consult the FAQ in the manual '
-#                         'for further information on how to install missing python packages.')
-#     pass
-
 import logging
 
 
@@ -88,19 +76,35 @@ class ProcessingCopernicusERA5Algorithm(QgsProcessingAlgorithm):
                 self.INPUT_POINT, self.tr("Point of interest")
             )
         )
+        # self.addParameter(
+        #     QgsProcessingParameterCrs(
+        #         self.CRS,
+        #         self.tr("Coordinate reference system for point of interest"),
+        #         "ProjectCrs",
+        #     )
+        # )
+        # paramS = QgsProcessingParameterString(self.DATEINISTART, "Start date")
+        # paramS.setMetadata({"widget_wrapper": {"class": DateWidgetStart}})
+        # self.addParameter(paramS)
+        # paramE = QgsProcessingParameterString(self.DATEINIEND, "End date")
+        # paramE.setMetadata({"widget_wrapper": {"class": DateWidgetEnd}})
+        # self.addParameter(paramE)
         self.addParameter(
-            QgsProcessingParameterCrs(
-                self.CRS,
-                self.tr("Coordinate reference system for point of interest"),
-                "ProjectCrs",
+            QgsProcessingParameterDateTime(
+                self.DATEINISTART,
+                self.tr("Start date"),
+                Qgis.ProcessingDateTimeParameterDataType.Date,
+                QDate(2000, 1, 1),
             )
         )
-        paramS = QgsProcessingParameterString(self.DATEINISTART, "Start date")
-        paramS.setMetadata({"widget_wrapper": {"class": DateWidgetStart}})
-        self.addParameter(paramS)
-        paramE = QgsProcessingParameterString(self.DATEINIEND, "End date")
-        paramE.setMetadata({"widget_wrapper": {"class": DateWidgetEnd}})
-        self.addParameter(paramE)
+        self.addParameter(
+            QgsProcessingParameterDateTime(
+                self.DATEINIEND,
+                self.tr("End date"),
+                Qgis.ProcessingDateTimeParameterDataType.Date,
+                QDate(2000, 1, 2),
+            )
+        )        
         self.addParameter(
             QgsProcessingParameterNumber(
                 self.DIAG_HEIGHT,
@@ -132,16 +136,20 @@ class ProcessingCopernicusERA5Algorithm(QgsProcessingAlgorithm):
 
         # InputParameters
         inputPoint = self.parameterAsPoint(
-            parameters, self.INPUT_POINT, context
+            parameters, self.INPUT_POINT, context, QgsCoordinateReferenceSystem("EPSG:4326")
         )
-        inputCRS = self.parameterAsCrs(parameters, self.CRS, context)
-        startDate = self.parameterAsString(
-            parameters, self.DATEINISTART, context
-        )
-        endDate = self.parameterAsString(parameters, self.DATEINIEND, context)
+        # inputCRS = self.parameterAsCrs(parameters, self.CRS, context)
+        # startDate = self.parameterAsString(
+        #     parameters, self.DATEINISTART, context
+        # )
+        # endDate = self.parameterAsString(parameters, self.DATEINIEND, context)
         outputDir = self.parameterAsString(
             parameters, self.OUTPUT_DIR, context
         )
+        startDate = self.parameterAsDateTime(
+            parameters, self.DATEINISTART, context).toString(Qt.DateFormat.ISODate)
+        endDate = self.parameterAsDateTime(
+            parameters, self.DATEINIEND, context).toString(Qt.DateFormat.ISODate)
         diagHeight = self.parameterAsDouble(
             parameters, self.DIAG_HEIGHT, context
         )
@@ -151,42 +159,8 @@ class ProcessingCopernicusERA5Algorithm(QgsProcessingAlgorithm):
                 os.mkdir(outputDir)
 
         # Get POI in latlon
-        old_cs = osr.SpatialReference()
-        crs_ref = inputCRS.toWkt()
-        old_cs.ImportFromWkt(crs_ref)
-
-        x = float(inputPoint[0])
-        y = float(inputPoint[1])
-
-        wgs84_wkt = """
-        GEOGCS["WGS 84",
-            DATUM["WGS_1984",
-                SPHEROID["WGS 84",6378137,298.257223563,
-                    AUTHORITY["EPSG","7030"]],
-                AUTHORITY["EPSG","6326"]],
-            PRIMEM["Greenwich",0,
-                AUTHORITY["EPSG","8901"]],
-            UNIT["degree",0.01745329251994328,
-                AUTHORITY["EPSG","9122"]],
-            AUTHORITY["EPSG","4326"]]"""
-
-        new_cs = osr.SpatialReference()
-        new_cs.ImportFromWkt(wgs84_wkt)
-
-        transform = osr.CoordinateTransformation(old_cs, new_cs)
-
-        latlon = ogr.CreateGeometryFromWkt(
-            "POINT (" + str(x) + " " + str(y) + ")"
-        )
-        latlon.Transform(transform)
-
-        gdalver = float(gdal.__version__[0])
-        if gdalver == 3.0:
-            lon = latlon.GetY()
-            lat = latlon.GetX()
-        else:
-            lat = latlon.GetY()
-            lon = latlon.GetX()
+        lon = inputPoint.x()
+        lat = inputPoint.y()
 
         feedback.setProgressText("SuPy version: " + ver_supy)
         feedback.setProgressText("INPUT PARAMETERS:")
@@ -271,31 +245,31 @@ class ProcessingCopernicusERA5Algorithm(QgsProcessingAlgorithm):
         return ProcessingCopernicusERA5Algorithm()
 
 
-class DateWidgetStart(WidgetWrapper):
-    def createWidget(self):
-        self._combo = QDateEdit()
-        self._combo.setCalendarPopup(True)
+# class DateWidgetStart(WidgetWrapper):
+#     def createWidget(self):
+#         self._combo = QDateEdit()
+#         self._combo.setCalendarPopup(True)
 
-        today = QDate(2000, 1, 1)
-        self._combo.setDate(today)
+#         today = QDate(2000, 1, 1)
+#         self._combo.setDate(today)
 
-        return self._combo
+#         return self._combo
 
-    def value(self):
-        date_chosen = self._combo.dateTime()
-        return date_chosen.toString(Qt.DateFormat.ISODate)
+#     def value(self):
+#         date_chosen = self._combo.dateTime()
+#         return date_chosen.toString(Qt.DateFormat.ISODate)
 
 
-class DateWidgetEnd(WidgetWrapper):
-    def createWidget(self):
-        self._combo = QDateEdit()
-        self._combo.setCalendarPopup(True)
+# class DateWidgetEnd(WidgetWrapper):
+#     def createWidget(self):
+#         self._combo = QDateEdit()
+#         self._combo.setCalendarPopup(True)
 
-        today = QDate(2000, 1, 2)
-        self._combo.setDate(today)
+#         today = QDate(2000, 1, 2)
+#         self._combo.setDate(today)
 
-        return self._combo
+#         return self._combo
 
-    def value(self):
-        date_chosen = self._combo.dateTime()
-        return date_chosen.toString(Qt.DateFormat.ISODate)
+    # def value(self):
+    #     date_chosen = self._combo.dateTime()
+    #     return date_chosen.toString(Qt.DateFormat.ISODate)

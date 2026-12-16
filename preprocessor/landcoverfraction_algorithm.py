@@ -186,7 +186,7 @@ class ProcessingLandCoverFractionAlgorithm(QgsProcessingAlgorithm):
         inputPolygonlayer = self.parameterAsVectorLayer(
             parameters, self.INPUT_POLYGONLAYER, context
         )
-        idField = self.parameterAsFields(parameters, self.ID_FIELD, context)
+        idField = self.parameterAsString(parameters, self.ID_FIELD, context)
         searchMethod = self.parameterAsString(
             parameters, self.SERACH_METHOD, context
         )
@@ -252,7 +252,7 @@ class ProcessingLandCoverFractionAlgorithm(QgsProcessingAlgorithm):
         feedback.setProgressText("poly_field: " + str(poly_field))
         prov = vlayer.dataProvider()
         fields = prov.fields()
-        idx = vlayer.fields().indexFromName(poly_field[0])
+        idx = vlayer.fields().indexFromName(poly_field)  # [0])
         # dir_poly = self.plugin_dir + '/data/poly_temp.shp'
         nGrids = vlayer.featureCount()
         index = 1
