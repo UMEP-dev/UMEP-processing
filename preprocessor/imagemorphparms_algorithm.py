@@ -238,8 +238,6 @@ class ProcessingImageMorphParmsAlgorithm(QgsProcessingAlgorithm):
         )
         # idField = self.parameterAsFields(parameters, self.ID_FIELD, context) #  deprecated
         idField = self.parameterAsString(parameters, self.ID_FIELD, context)
-        print(idField)
-
         searchMethod = self.parameterAsString(
             parameters, self.SERACH_METHOD, context
         )
