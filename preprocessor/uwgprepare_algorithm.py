@@ -173,7 +173,7 @@ class ProcessingUWGPrepareAlgorithm(QgsProcessingAlgorithm):
         inputPolygonlayer = self.parameterAsVectorLayer(
             parameters, self.INPUT_POLYGONLAYER, context
         )
-        idField = self.parameterAsFields(parameters, self.ID_FIELD, context)
+        idField = self.parameterAsString(parameters, self.ID_FIELD, context)
         polyBT = self.parameterAsVectorLayer(
             parameters, self.INPUT_POLYGONLAYERTYPOLOGY, context
         )
@@ -294,7 +294,7 @@ class ProcessingUWGPrepareAlgorithm(QgsProcessingAlgorithm):
                 break
             index += 1
 
-            feat_id = int(feature.attribute(poly_field[0]))
+            feat_id = int(feature.attribute(poly_field))  # [0]))
             # feedback.setProgressText(str(feat_id))
 
             # create a default dict with all input

@@ -25,6 +25,4 @@ OR:
 
 ## Useful links
 
-- [Email list](https://www.lists.rdg.ac.uk/mailman/listinfo/met-umep)
-
 - [UMEP website](https://umep-docs.readthedocs.io/en/latest/index.html)

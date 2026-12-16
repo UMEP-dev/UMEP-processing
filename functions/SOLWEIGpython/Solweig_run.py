@@ -37,6 +37,7 @@ import zipfile
 import pandas as pd
 import matplotlib.pylab as plt
 from shutil import copyfile
+import logging
 
 # imports from osgeo/qgis dependency
 try:
@@ -44,8 +45,10 @@ try:
     from osgeo.gdalconst import *
     from ...util.misc import saveraster, xy2latlon_fromraster
     from qgis.core import QgsVectorLayer, QgsRasterLayer
-except:
-    pass
+except ImportError as e:
+    logging.getLogger(__name__).debug(
+        "QGIS dependencies unavailable: %s", e
+    )
 
 # imports for standalone
 try:
@@ -54,8 +57,10 @@ try:
     import pyproj
     from tqdm import tqdm
     import geopandas as gpd
-except:
-    pass
+except ImportError as e:
+    logging.getLogger(__name__).debug(
+        "Standalone dependencies unavailable: %s", e
+    )
 
 
 # import numpy as np

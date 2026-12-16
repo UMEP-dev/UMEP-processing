@@ -154,7 +154,7 @@ class ProcessingTARGETPrepareAlgorithm(QgsProcessingAlgorithm):
         inputPolygonlayer = self.parameterAsVectorLayer(
             parameters, self.INPUT_POLYGONLAYER, context
         )
-        idField = self.parameterAsFields(parameters, self.ID_FIELD, context)
+        idField = self.parameterAsString(parameters, self.ID_FIELD, context)
         morphFile = self.parameterAsString(
             parameters, self.INPUT_MORPH, context
         )
@@ -239,7 +239,7 @@ class ProcessingTARGETPrepareAlgorithm(QgsProcessingAlgorithm):
                 break
             index += 1
 
-            feat_id = int(feature.attribute(poly_field[0]))
+            feat_id = int(feature.attribute(poly_field))  # [0]))
 
             with open(lcFile) as file:
                 next(file)

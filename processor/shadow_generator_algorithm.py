@@ -30,7 +30,7 @@ __copyright__ = "(C) 2020 by Fredrik Lindberg"
 
 __revision__ = "$Format:%H$"
 
-from qgis.PyQt.QtCore import QCoreApplication, QDate, QTime, Qt, QVariant
+from qgis.PyQt.QtCore import QCoreApplication, QVariant
 from qgis.core import (
     QgsProcessingAlgorithm,
     QgsProcessingParameterEnum,
@@ -41,10 +41,12 @@ from qgis.core import (
     QgsProcessingException,
     QgsProcessingParameterDateTime,
     QgsProcessingParameterRasterLayer,
+    Qgis,
+    QgsProcessingParameters
 )
 
-from processing.gui.wrappers import WidgetWrapper
-from qgis.PyQt.QtWidgets import QDateEdit, QTimeEdit
+# from processing.gui.wrappers import WidgetWrapper
+# from qgis.PyQt.QtWidgets import QDateEdit, QTimeEdit
 import numpy as np
 from osgeo import gdal, osr
 import os
@@ -52,7 +54,7 @@ from ..functions import dailyshading as dsh
 from qgis.PyQt.QtGui import QIcon
 import inspect
 from pathlib import Path
-import datetime
+# import datetime
 from ..util.misc import createTSlist
 
 
@@ -175,7 +177,7 @@ class ProcessingShadowGeneratorAlgorithm(QgsProcessingAlgorithm):
             QgsProcessingParameterDateTime(
                 self.DATEINI,
                 self.tr("Date"),
-                QgsProcessingParameterDateTime.Type.Date,
+                Qgis.ProcessingDateTimeParameterDataType.Date,
             )
         )
         self.addParameter(
@@ -202,7 +204,7 @@ class ProcessingShadowGeneratorAlgorithm(QgsProcessingAlgorithm):
             QgsProcessingParameterDateTime(
                 self.TIMEINI,
                 self.tr("Time for single shadow"),
-                QgsProcessingParameterDateTime.Type.Time,
+                Qgis.ProcessingDateTimeParameterDataType.Time,
             )
         )
         self.addParameter(
@@ -248,11 +250,22 @@ class ProcessingShadowGeneratorAlgorithm(QgsProcessingAlgorithm):
         )
         utcpos = self.parameterAsString(parameters, self.UTC, context)
         dst = self.parameterAsBool(parameters, self.DST, context)
-        myDate = self.parameterAsString(parameters, self.DATEINI, context)
-        oneShadow = self.parameterAsDouble(
+        # myDate = self.parameterAsString(parameters, self.DATEINI, context)
+
+        myDate = QgsProcessingParameters.parameterAsDate(
+            self.parameterDefinition(self.DATEINI),
+            parameters,
+            context
+        )
+
+        myTime = QgsProcessingParameters.parameterAsTime(
+            self.parameterDefinition(self.TIMEINI),
+            parameters,
+            context
+        )
+        oneShadow = self.parameterAsBool(
             parameters, self.ONE_SHADOW, context
         )
-        myTime = self.parameterAsString(parameters, self.TIMEINI, context)
         iterShadow = self.parameterAsDouble(parameters, self.ITERTIME, context)
 
         if parameters["OUTPUT_DIR"] == "TEMPORARY_OUTPUT":
@@ -394,20 +407,31 @@ class ProcessingShadowGeneratorAlgorithm(QgsProcessingAlgorithm):
             wheight = 0
             waspect = 0
 
-        if outputDir is "None":
+        if outputDir == "None" or not outputDir:
             raise QgsProcessingException("Error: No selected folder")
         else:
-            startDate = datetime.datetime.strptime(myDate, "%Y-%m-%d")
-            year = startDate.year
-            month = startDate.month
-            day = startDate.day
+            if not myDate.isValid():
+                raise QgsProcessingException("Invalid date")
+            # startDate = datetime.datetime.strptime(myDate, "%Y-%m-%d")
+            # year = startDate.year
+            # month = startDate.month
+            # day = startDate.day
+            year = myDate.year()
+            month = myDate.month()
+            day = myDate.day()
             # UTC = utc #self.dlg.spinBoxUTC.value()
             if oneShadow:  # self.dlg.shadowCheckBox.isChecked():
+                if not myTime.isValid():
+                    raise QgsProcessingException("Invalid time")
+                
                 onetime = 1
-                onetimetime = datetime.datetime.strptime(myTime, "%H:%M:%S.%f")
-                hour = onetimetime.hour
-                minu = onetimetime.minute
-                sec = onetimetime.second
+                # onetimetime = datetime.datetime.strptime(myTime, "%H:%M:%S.%f")
+                # hour = onetimetime.hour
+                # minu = onetimetime.minute
+                # sec = onetimetime.second
+                hour = myTime.hour()
+                minu = myTime.minute()
+                sec = myTime.second()
             else:
                 onetime = 0
                 hour = 0
@@ -519,39 +543,39 @@ class ProcessingShadowGeneratorAlgorithm(QgsProcessingAlgorithm):
         return ProcessingShadowGeneratorAlgorithm()
 
 
-class DateWidget(WidgetWrapper):
-    """
-    QDateEdit widget with calendar pop up
-    """
+# class DateWidget(WidgetWrapper):
+#     """
+#     QDateEdit widget with calendar pop up
+#     """
 
-    def createWidget(self):
-        self._combo = QDateEdit()  # QDateTimeEdit()
-        self._combo.setCalendarPopup(True)
+#     def createWidget(self):
+#         self._combo = QDateEdit()  # QDateTimeEdit()
+#         self._combo.setCalendarPopup(True)
 
-        today = QDate.currentDate()
-        self._combo.setDate(today)
+#         today = QDate.currentDate()
+#         self._combo.setDate(today)
 
-        return self._combo
+#         return self._combo
 
-    def value(self):
-        date_chosen = self._combo.dateTime()
-        return date_chosen.toString(Qt.DateFormat.ISODate)
+#     def value(self):
+#         date_chosen = self._combo.dateTime()
+#         return date_chosen.toString(Qt.DateFormat.ISODate)
 
 
-class TimeWidget(WidgetWrapper):
-    """
-    QTimeEdit widget with calendar pop up
-    """
+# class TimeWidget(WidgetWrapper):
+#     """
+#     QTimeEdit widget with calendar pop up
+#     """
 
-    def createWidget(self):
-        self._combo = QTimeEdit()  # QDateTimeEdit()
-        self._combo.setCalendarPopup(True)
+#     def createWidget(self):
+#         self._combo = QTimeEdit()  # QDateTimeEdit()
+#         self._combo.setCalendarPopup(True)
 
-        today = QTime.currentTime()
-        self._combo.setTime(today)
+#         today = QTime.currentTime()
+#         self._combo.setTime(today)
 
-        return self._combo
+#         return self._combo
 
-    def value(self):
-        time_chosen = self._combo.dateTime()
-        return time_chosen.toString(Qt.DateFormat.ISODate)
+#     def value(self):
+#         time_chosen = self._combo.dateTime()
+#         return time_chosen.toString(Qt.DateFormat.ISODate)

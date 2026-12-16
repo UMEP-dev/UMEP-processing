@@ -146,15 +146,15 @@ def SEBE_2015a_calc(
             # roof irradiance calculation
             # direct radiation
             if radmatI[index, 2] > 0:
-                I = shadow * radmatI[index, 2] * suniroof
+                Irad = shadow * radmatI[index, 2] * suniroof
             else:
-                I = np.copy(Knight)
+                Irad = np.copy(Knight)
 
             # roof diffuse and reflected radiation
             D = radmatD[index, 2] * shadow
             R = radmatR[index, 2] * (shadow * -1 + 1)
 
-            Energyyearroof = np.copy(Energyyearroof + D + R + I)
+            Energyyearroof = np.copy(Energyyearroof + D + R + Irad)
 
             # WALL IRRADIANCE
             # direct radiation

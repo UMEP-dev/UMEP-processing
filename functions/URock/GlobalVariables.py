@@ -9,6 +9,7 @@ Created on Mon Jan 25 16:26:24 2021
 import pandas as pd
 import tempfile
 import os
+import secrets
 
 # Wind input measurement height
 Z_REF = 10
@@ -64,7 +65,8 @@ WIND_SPEED = "WS"
 # Informations to set the DB used for geographical calculations
 INSTANCE_NAME = "myDbH2"
 INSTANCE_ID = "sa"
-INSTANCE_PASS = "sa"
+# INSTANCE_PASS = "sa"
+INSTANCE_PASS = secrets.token_urlsafe(32)
 NEW_DB = True
 
 # Where to save the current JAVA path

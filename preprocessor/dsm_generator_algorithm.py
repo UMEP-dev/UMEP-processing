@@ -177,7 +177,7 @@ class ProcessingDSMGeneratorAlgorithm(QgsProcessingAlgorithm):
         shapelayer = self.parameterAsVectorLayer(
             parameters, self.INPUT_POLYGONLAYER, context
         )
-        heightField = self.parameterAsFields(
+        heightField = self.parameterAsString(
             parameters, self.INPUT_FIELD, context
         )
 
@@ -327,7 +327,7 @@ class ProcessingDSMGeneratorAlgorithm(QgsProcessingAlgorithm):
                 "Error! No valid building height layer is selected."
             )
         elif shapelayer:
-            idx = shapelayer.fields().indexFromName(heightField[0])
+            idx = shapelayer.fields().indexFromName(heightField)  # [0])
 
             if idx == -1:
                 raise QgsProcessingException(
@@ -556,7 +556,7 @@ class ProcessingDSMGeneratorAlgorithm(QgsProcessingAlgorithm):
             vlayer = shapelayer
             fileInfo = QFileInfo(vlayer.source())
             polygon_ln = fileInfo.baseName()
-            flname = heightField[0]
+            flname = heightField  # [0]
 
         feedback.setProgress(30)
 

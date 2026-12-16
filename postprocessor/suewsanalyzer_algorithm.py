@@ -16,7 +16,6 @@ from qgis.core import (
     QgsProcessingParameterBoolean,
     QgsProcessingParameterNumber,
     QgsProcessingParameterRasterDestination,
-    QgsProcessingParameterString,
     QgsProcessingParameterFeatureSource,
     QgsProcessingParameterField,
     QgsProcessingParameterEnum,
@@ -24,12 +23,15 @@ from qgis.core import (
     QgsVectorDataProvider,
     QgsProcessingParameterFile,
     QgsField,
+    QgsProcessingParameterDateTime,
+    Qgis,
+    QgsProcessingParameters,
 )
 from qgis.PyQt.QtGui import QIcon
 
-from processing.gui.wrappers import WidgetWrapper
+# from processing.gui.wrappers import WidgetWrapper
+# from qgis.PyQt.QtWidgets import QDateEdit
 
-from qgis.PyQt.QtWidgets import QDateEdit
 from osgeo import gdal, osr, ogr
 from osgeo.gdalconst import *
 import os
@@ -126,12 +128,12 @@ class ProcessingSuewsAnalyzerAlgorithm(QgsProcessingAlgorithm):
                 defaultValue=0,
             )
         )
-        paramS = QgsProcessingParameterString(self.DATEINISTART, "Start date")
-        paramS.setMetadata({"widget_wrapper": {"class": DateWidgetStart}})
-        self.addParameter(paramS)
-        paramE = QgsProcessingParameterString(self.DATEINIEND, "End date")
-        paramE.setMetadata({"widget_wrapper": {"class": DateWidgetEnd}})
-        self.addParameter(paramE)
+        # paramS = QgsProcessingParameterString(self.DATEINISTART, "Start date")
+        # paramS.setMetadata({"widget_wrapper": {"class": DateWidgetStart}})
+        # self.addParameter(paramS)
+        # paramE = QgsProcessingParameterString(self.DATEINIEND, "End date")
+        # paramE.setMetadata({"widget_wrapper": {"class": DateWidgetEnd}})
+        # self.addParameter(paramE)
         self.addParameter(
             QgsProcessingParameterFeatureSource(
                 self.INPUT_POLYGONLAYER,
@@ -139,6 +141,22 @@ class ProcessingSuewsAnalyzerAlgorithm(QgsProcessingAlgorithm):
                 [QgsProcessing.SourceType.TypeVectorPolygon],
             )
         )
+        self.addParameter(
+            QgsProcessingParameterDateTime(
+                self.DATEINISTART,
+                self.tr("Start date"),
+                Qgis.ProcessingDateTimeParameterDataType.Date,
+                QDate(2010, 1, 1),
+            )
+        )
+        self.addParameter(
+            QgsProcessingParameterDateTime(
+                self.DATEINIEND,
+                self.tr("End date"),
+                Qgis.ProcessingDateTimeParameterDataType.Date,
+                QDate(2010, 12, 31),
+            )
+        )            
         self.addParameter(
             QgsProcessingParameterField(
                 self.ID_FIELD,
@@ -188,12 +206,24 @@ class ProcessingSuewsAnalyzerAlgorithm(QgsProcessingAlgorithm):
         # InputParameters
         suewsNL = self.parameterAsString(parameters, self.SUEWS_NL, context)
         variaIn = self.parameterAsString(parameters, self.VARIA_IN, context)
-        startday = self.parameterAsDateTime(parameters, self.DATEINISTART, context).date().toString(Qt.DateFormat.ISODate)
-        endday = self.parameterAsDateTime(parameters, self.DATEINIEND, context).date().toString(Qt.DateFormat.ISODate)
+        # startday = self.parameterAsDateTime(parameters, self.DATEINISTART, context).date().toString(Qt.DateFormat.ISODate)
+        # endday = self.parameterAsDateTime(parameters, self.DATEINIEND, context).date().toString(Qt.DateFormat.ISODate)
+        startday = QgsProcessingParameters.parameterAsDate(
+            self.parameterDefinition(self.DATEINISTART),
+            parameters,
+            context
+        ).toString(Qt.DateFormat.ISODate)
+
+        endday = QgsProcessingParameters.parameterAsDate(
+            self.parameterDefinition(self.DATEINIEND),
+            parameters,
+            context
+        ).toString(Qt.DateFormat.ISODate)
+        feedback.setProgressText(startday)
         inputPolygonlayer = self.parameterAsVectorLayer(
             parameters, self.INPUT_POLYGONLAYER, context
         )
-        idField = self.parameterAsFields(parameters, self.ID_FIELD, context)
+        idField = self.parameterAsString(parameters, self.ID_FIELD, context)
         irreg = self.parameterAsBool(parameters, self.IRREGULAR, context)
         statTypeStr = self.parameterAsString(
             parameters, self.STAT_TYPE, context
@@ -255,7 +285,7 @@ class ProcessingSuewsAnalyzerAlgorithm(QgsProcessingAlgorithm):
             polygonpath = path
 
         grid_list = [
-            feature[poly_field[0]] for feature in vlayer.getFeatures()
+            feature[poly_field] for feature in vlayer.getFeatures()
         ]
 
         for grid in grid_list:
@@ -351,7 +381,7 @@ class ProcessingSuewsAnalyzerAlgorithm(QgsProcessingAlgorithm):
         self.rasterize(
             polygonpath,
             str(self.plugin_dir + "/tempgrid.tif"),
-            str(poly_field[0]),
+            str(poly_field),  # [0] when changed from Fields to String
             resx,
             crs,
             extent,
@@ -484,31 +514,31 @@ class ProcessingSuewsAnalyzerAlgorithm(QgsProcessingAlgorithm):
         return ProcessingSuewsAnalyzerAlgorithm()
 
 
-class DateWidgetStart(WidgetWrapper):
-    def createWidget(self):
-        self._combo = QDateEdit()
-        self._combo.setCalendarPopup(True)
+# class DateWidgetStart(WidgetWrapper):
+#     def createWidget(self):
+#         self._combo = QDateEdit()
+#         self._combo.setCalendarPopup(True)
 
-        today = QDate(2010, 1, 1)
-        self._combo.setDate(today)
+#         today = QDate(2010, 1, 1)
+#         self._combo.setDate(today)
 
-        return self._combo
+#         return self._combo
 
-    def value(self):
-        date_chosen = self._combo.dateTime()
-        return date_chosen.toString(Qt.DateFormat.ISODate)
+#     def value(self):
+#         date_chosen = self._combo.dateTime()
+#         return date_chosen.toString(Qt.DateFormat.ISODate)
 
 
-class DateWidgetEnd(WidgetWrapper):
-    def createWidget(self):
-        self._combo = QDateEdit()
-        self._combo.setCalendarPopup(True)
+# class DateWidgetEnd(WidgetWrapper):
+#     def createWidget(self):
+#         self._combo = QDateEdit()
+#         self._combo.setCalendarPopup(True)
 
-        today = QDate(2010, 12, 31)
-        self._combo.setDate(today)
+#         today = QDate(2010, 12, 31)
+#         self._combo.setDate(today)
 
-        return self._combo
+#         return self._combo
 
-    def value(self):
-        date_chosen = self._combo.dateTime()
-        return date_chosen.toString(Qt.DateFormat.ISODate)
+#     def value(self):
+#         date_chosen = self._combo.dateTime()
+#         return date_chosen.toString(Qt.DateFormat.ISODate)

@@ -184,16 +184,16 @@ class ProcessingTreeGeneratorAlgorithm(QgsProcessingAlgorithm):
         inputPointLayer = self.parameterAsVectorLayer(
             parameters, self.INPUT_POINTLAYER, context
         )
-        ttype_field = self.parameterAsFields(
+        ttype_field = self.parameterAsString(
             parameters, self.TREE_TYPE, context
         )
-        trunk_field = self.parameterAsFields(
+        trunk_field = self.parameterAsString(
             parameters, self.TRUNK_HEIGHT, context
         )
-        tot_field = self.parameterAsFields(
+        tot_field = self.parameterAsString(
             parameters, self.TOT_HEIGHT, context
         )
-        dia_field = self.parameterAsFields(parameters, self.DIA, context)
+        dia_field = self.parameterAsString(parameters, self.DIA, context)
         build = self.parameterAsRasterLayer(
             parameters, self.INPUT_BUILD, context
         )
@@ -326,10 +326,10 @@ class ProcessingTreeGeneratorAlgorithm(QgsProcessingAlgorithm):
 
         # Get attributes
         vlayer = inputPointLayer
-        idx_ttype = vlayer.fields().indexFromName(ttype_field[0])
-        idx_trunk = vlayer.fields().indexFromName(trunk_field[0])
-        idx_tot = vlayer.fields().indexFromName(tot_field[0])
-        idx_dia = vlayer.fields().indexFromName(dia_field[0])
+        idx_ttype = vlayer.fields().indexFromName(ttype_field)  # [0])
+        idx_trunk = vlayer.fields().indexFromName(trunk_field)  # [0])
+        idx_tot = vlayer.fields().indexFromName(tot_field)  # [0])
+        idx_dia = vlayer.fields().indexFromName(dia_field)  # [0])
 
         numfeat = vlayer.featureCount()
         width = dataset.RasterXSize

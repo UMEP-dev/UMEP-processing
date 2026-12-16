@@ -6,7 +6,6 @@ Created on Thu Jan 21 11:49:12 2021
 @author: Jérémy Bernard, University of Gothenburg
 """
 
-#!/usr/bin/python
 from __future__ import print_function
 import os
 import urllib3
@@ -21,6 +20,8 @@ from .GlobalVariables import (
 import subprocess
 import re
 import pandas as pd
+import shutil
+from pathlib import Path
 
 try:
     # path_pybin = DataUtil.locate_py()
@@ -360,68 +361,206 @@ def identifyJavaDir(java_path_os_list):
     return javaPath
 
 
+
 def getJavaHome(os_type):
-    """Try to get the Java home path of the machine if Java installed...
-    Inspired from https://www.baeldung.com/find-java-home
+    """
+    Get the Java home directory.
 
-                Parameters
-                _ _ _ _ _ _ _ _ _ _
+    Parameters
+    ----------
+    os_type : str
+        Operating system type ('posix' or 'nt').
 
-            os_type: String
-                Type of OS (POSIX or NT)
-
-                Returns
-                _ _ _ _ _ _ _ _ _ _
-
-            javaPath: String
-                JAVA variable path"""
-    # Within a subprocess calling Java, get the line corresponding to java_home
+    Returns
+    -------
+    javaPath : str
+        Absolute Java home directory.
+    """
+    # --------------------------------------------------
+    # POSIX: Linux and macOS
+    # --------------------------------------------------
     if os_type == "posix":
-        command = "java -XshowSettings:properties -version 2>&1 > /dev/null | grep 'java.home'"
-        proc = subprocess.Popen(
-            ["bash", "-c", command],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            stdin=subprocess.PIPE,
-        )
-        output, err = proc.communicate()
-        # Identify the string corresponding to the java_home in the resulting
-        # line
-        javaPath = os.path.abspath(
-            str(output).split("java.home = ")[1].split("\\n")[0]
-        )
 
+        # Locate Java using the system PATH
+        java_exe = shutil.which("java")
+
+        if java_exe is None:
+            raise RuntimeError(
+                "Java not found. Please check your Java installation "
+                "and PATH environment variable."
+            )
+
+        # Resolve to an absolute executable path
+        java_exe = str(Path(java_exe).resolve(strict=True))
+
+        try:
+            # B603 reviewed: absolute Java executable,
+            # fixed arguments, no shell execution.
+            result = subprocess.run(  # nosec B603
+                [
+                    java_exe,
+                    "-XshowSettings:properties",
+                    "-version",
+                ],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                stdin=subprocess.DEVNULL,
+                text=True,
+                shell=False,
+                check=False,
+                timeout=30,
+            )
+
+        except (OSError, subprocess.TimeoutExpired) as e:
+            raise RuntimeError(
+                f"Could not execute Java: {e}"
+            ) from e
+
+        if result.returncode != 0:
+            raise RuntimeError(
+                f"Java returned an error:\n{result.stdout}"
+            )
+
+        # Extract java.home from Java output
+        javaPath = None
+
+        for line in result.stdout.splitlines():
+            if line.strip().startswith("java.home ="):
+                javaPath = line.split("=", 1)[1].strip()
+                break
+
+        if javaPath is None:
+            raise RuntimeError(
+                "Could not determine Java home directory."
+            )
+
+        javaPath = str(Path(javaPath).resolve(strict=True))
+
+    # --------------------------------------------------
+    # Windows: preserve registry-based discovery
+    # --------------------------------------------------
     else:
         import winreg
 
-        try:
-            java_key = winreg.OpenKey(
-                winreg.HKEY_LOCAL_MACHINE,
-                r"SOFTWARE\JavaSoft\Java Runtime Environment",
+        registry_paths = [
+            r"SOFTWARE\JavaSoft\Java Runtime Environment",
+            r"SOFTWARE\JavaSoft\JRE",
+            r"SOFTWARE\JavaSoft\Java Development Kit",
+            r"SOFTWARE\JavaSoft\JDK",
+        ]
+
+        javaPath = None
+
+        for registry_path in registry_paths:
+            try:
+                with winreg.OpenKey(
+                    winreg.HKEY_LOCAL_MACHINE,
+                    registry_path,
+                    0,
+                    winreg.KEY_READ,
+                ) as java_key:
+
+                    current_version, _ = winreg.QueryValueEx(
+                        java_key, "CurrentVersion"
+                    )
+
+                    with winreg.OpenKey(
+                        java_key, current_version
+                    ) as java_version_key:
+
+                        javaPath, _ = winreg.QueryValueEx(
+                            java_version_key, "JavaHome"
+                        )
+
+                if javaPath and Path(javaPath).is_dir():
+                    javaPath = str(Path(javaPath).resolve())
+                    break
+
+                javaPath = None
+
+            except OSError:
+                continue
+
+        # Fallback: locate Java through Windows PATH
+        if javaPath is None:
+            java_exe = shutil.which("java")
+
+            if java_exe:
+                java_exe = Path(java_exe).resolve(strict=True)
+                javaPath = str(java_exe.parent.parent)
+
+        if javaPath is None:
+            raise RuntimeError(
+                "Java not found. Neither the Windows registry "
+                "nor the PATH environment variable contains "
+                "a valid Java installation."
             )
 
-        except FileNotFoundError:
-            try:
-                java_key = winreg.OpenKey(
-                    winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\JavaSoft\JRE"
-                )
-            except FileNotFoundError:
-                try:
-                    java_key = winreg.OpenKey(
-                        winreg.HKEY_LOCAL_MACHINE,
-                        r"SOFTWARE\JavaSoft\Java Development Kit",
-                    )
-                except FileNotFoundError:
-                    try:
-                        java_key = winreg.OpenKey(
-                            winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\JavaSoft\JDK"
-                        )
-                    except BaseException:
-                        print("Java not found")
-                        exit()
-
-        current_version, _ = winreg.QueryValueEx(java_key, "CurrentVersion")
-        java_version_key = winreg.OpenKey(java_key, current_version)
-        javaPath, _ = winreg.QueryValueEx(java_version_key, "JavaHome")
-
     return javaPath
+
+
+# def getJavaHome(os_type):
+#     """Try to get the Java home path of the machine if Java installed...
+#     Inspired from https://www.baeldung.com/find-java-home
+
+#                 Parameters
+#                 _ _ _ _ _ _ _ _ _ _
+
+#             os_type: String
+#                 Type of OS (POSIX or NT)
+
+#                 Returns
+#                 _ _ _ _ _ _ _ _ _ _
+
+#             javaPath: String
+#                 JAVA variable path"""
+#     # Within a subprocess calling Java, get the line corresponding to java_home
+#     if os_type == "posix":
+#         command = "java -XshowSettings:properties -version 2>&1 > /dev/null | grep 'java.home'"
+#         proc = subprocess.Popen(
+#             ["bash", "-c", command],
+#             stdout=subprocess.PIPE,
+#             stderr=subprocess.PIPE,
+#             stdin=subprocess.PIPE,
+#         )
+#         output, err = proc.communicate()
+#         # Identify the string corresponding to the java_home in the resulting
+#         # line
+#         javaPath = os.path.abspath(
+#             str(output).split("java.home = ")[1].split("\\n")[0]
+#         )
+
+#     else:
+#         import winreg
+
+#         try:
+#             java_key = winreg.OpenKey(
+#                 winreg.HKEY_LOCAL_MACHINE,
+#                 r"SOFTWARE\JavaSoft\Java Runtime Environment",
+#             )
+
+#         except FileNotFoundError:
+#             try:
+#                 java_key = winreg.OpenKey(
+#                     winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\JavaSoft\JRE"
+#                 )
+#             except FileNotFoundError:
+#                 try:
+#                     java_key = winreg.OpenKey(
+#                         winreg.HKEY_LOCAL_MACHINE,
+#                         r"SOFTWARE\JavaSoft\Java Development Kit",
+#                     )
+#                 except FileNotFoundError:
+#                     try:
+#                         java_key = winreg.OpenKey(
+#                             winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\JavaSoft\JDK"
+#                         )
+#                     except BaseException:
+#                         print("Java not found")
+#                         exit()
+
+#         current_version, _ = winreg.QueryValueEx(java_key, "CurrentVersion")
+#         java_version_key = winreg.OpenKey(java_key, current_version)
+#         javaPath, _ = winreg.QueryValueEx(java_version_key, "JavaHome")
+
+#     return javaPath

@@ -9,7 +9,7 @@ __copyright__ = "(C) 2021 by Fredrik Lindberg"
 
 __revision__ = "$Format:%H$"
 
-from qgis.PyQt.QtCore import QCoreApplication, QVariant, QDate, Qt
+from qgis.PyQt.QtCore import QCoreApplication, QVariant
 from qgis.core import (
     QgsProcessing,
     QgsProcessingAlgorithm,
@@ -24,12 +24,14 @@ from qgis.core import (
     QgsVectorDataProvider,
     QgsProcessingParameterFile,
     QgsField,
+    Qgis,
+    QgsProcessingParameters,
 )
 from qgis.PyQt.QtGui import QIcon
 
-from processing.gui.wrappers import WidgetWrapper
+# from processing.gui.wrappers import WidgetWrapper
 
-from qgis.PyQt.QtWidgets import QDateEdit
+# from qgis.PyQt.QtWidgets import QDateEdit
 from osgeo import gdal, osr, ogr
 from osgeo.gdalconst import GDT_Float32
 import os
@@ -93,7 +95,7 @@ class ProcessingTARGETAnalyzerAlgorithm(QgsProcessingAlgorithm):
                 self.tr(
                     "Month and day when single night begins (year is irrelevant)"
                 ),
-                QgsProcessingParameterDateTime.Type.Date,
+                Qgis.ProcessingDateTimeParameterDataType.Date,
             )
         )
         self.statType = (
@@ -192,7 +194,7 @@ class ProcessingTARGETAnalyzerAlgorithm(QgsProcessingAlgorithm):
         inputPolygonlayer = self.parameterAsVectorLayer(
             parameters, self.INPUT_POLYGONLAYER, context
         )
-        idField = self.parameterAsFields(parameters, self.ID_FIELD, context)
+        idField = self.parameterAsString(parameters, self.ID_FIELD, context)
         irreg = self.parameterAsBool(parameters, self.IRREGULAR, context)
         statTypeStr = self.parameterAsString(
             parameters, self.STAT_TYPE, context
@@ -260,16 +262,35 @@ class ProcessingTARGETAnalyzerAlgorithm(QgsProcessingAlgorithm):
         )
 
         if singleNight:
-            singledate = self.parameterAsString(
-                parameters, self.SINGLE_DAY, context
+            singledate = QgsProcessingParameters.parameterAsDate(
+                self.parameterDefinition(self.SINGLE_DAY),
+                parameters,
+                context
             )
-            startDate = datetime.datetime.strptime(singledate, "%Y-%m-%d")
-            mm = startDate.month
-            dd = startDate.day
-            startDate = datetime.date(int(yyyy), int(mm), int(dd))
+            if not singledate.isValid():
+                raise QgsProcessingException("Invalid date selected")
+            
+            mm = singledate.month()
+            dd = singledate.day()
+
+            try:
+                startDate = datetime.date(int(yyyy), int(mm), int(dd))
+            except ValueError:
+                raise QgsProcessingException(
+                    "Selected month and day are invalid for model year."
+                )
+
+            # startDate = datetime.datetime.strptime(singledate, "%Y-%m-%d")
+            # mm = startDate.month
+            # dd = startDate.day
+            
             nDays = 1
             endDate = startDate + datetime.timedelta(days=int(nDays))
-            if startDate >= end or startDate < start:
+
+            modelStart = datetime.date.fromisoformat(start)
+            modelEnd = datetime.date.fromisoformat(end)
+
+            if startDate >= modelEnd or startDate < modelStart:
                 raise QgsProcessingException(
                     "Single date has to be within the modelled days OR the same as the last modelled day."
                 )
@@ -567,31 +588,31 @@ class ProcessingTARGETAnalyzerAlgorithm(QgsProcessingAlgorithm):
         return ProcessingTARGETAnalyzerAlgorithm()
 
 
-class DateWidgetStart(WidgetWrapper):
-    def createWidget(self):
-        self._combo = QDateEdit()
-        self._combo.setCalendarPopup(True)
+# class DateWidgetStart(WidgetWrapper):
+#     def createWidget(self):
+#         self._combo = QDateEdit()
+#         self._combo.setCalendarPopup(True)
 
-        today = QDate(2010, 1, 1)
-        self._combo.setDate(today)
+#         today = QDate(2010, 1, 1)
+#         self._combo.setDate(today)
 
-        return self._combo
+#         return self._combo
 
-    def value(self):
-        date_chosen = self._combo.dateTime()
-        return date_chosen.toString(Qt.DateFormat.ISODate)
+#     def value(self):
+#         date_chosen = self._combo.dateTime()
+#         return date_chosen.toString(Qt.DateFormat.ISODate)
 
 
-class DateWidgetEnd(WidgetWrapper):
-    def createWidget(self):
-        self._combo = QDateEdit()
-        self._combo.setCalendarPopup(True)
+# class DateWidgetEnd(WidgetWrapper):
+#     def createWidget(self):
+#         self._combo = QDateEdit()
+#         self._combo.setCalendarPopup(True)
 
-        today = QDate(2010, 12, 31)
-        self._combo.setDate(today)
+#         today = QDate(2010, 12, 31)
+#         self._combo.setDate(today)
 
-        return self._combo
+#         return self._combo
 
-    def value(self):
-        date_chosen = self._combo.dateTime()
-        return date_chosen.toString(Qt.DateFormat.ISODate)
+#     def value(self):
+#         date_chosen = self._combo.dateTime()
+#         return date_chosen.toString(Qt.DateFormat.ISODate)
